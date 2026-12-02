@@ -7,7 +7,7 @@ import java.util.regex.Pattern
  * wait-ci.py 가 `gh pr view --json comments` 로 읽는다 — 제목 줄(TITLE_PREFIX · head 12자)로 찾으니 모양을 바꾸면 거기도 고친다.
  * Jenkins·GitHub 를 부르지 않는 순수 함수라 tests/FailureCommentTest.groovy 가 바로 돌린다.
  *
- * 댓글은 저장소를 읽는 누구나 본다. 그래서 비밀값처럼 보이는 줄과 개인 키 블록은 뽑기 전에 지운다.
+ * 댓글은 저장소를 읽는 누구나 본다. 그래서 공개 저장소에는 출력을 싣지 않고, 비공개 저장소에서도 비밀값처럼 보이는 줄과 개인 키 블록은 뽑기 전에 지운다.
  */
 class FailureComment implements Serializable {
 
@@ -103,19 +103,34 @@ class FailureComment implements Serializable {
         return picked.join('\n')
     }
 
+    /** GitHub `GET repos/<repo>` 응답 → 로그 끝을 실어도 되는가. private == true 만 — 공개·조회 실패(null)는 안 싣는다. */
+    static boolean includeOutput(Map repoInfo) {
+        return repoInfo != null && repoInfo.get('private') == true
+    }
+
     /**
      * @param a.stage 단계 이름 · a.head PR head sha · a.where 노드(home|macos) · a.build 빌드 번호 · a.url 빌드 URL
      *        a.code 종료 코드 · a.output 뽑을 출력(끝부분) · a.prefix 제목 앞머리(기본 TITLE_PREFIX; 배포는 DeployStatus.COMMENT_PREFIX)
+     *        a.includeOutput true 일 때만 출력·노드·URL 을 싣는다(includeOutput 판정)
      */
     static String body(Map a) {
+        String head = (a.head ?: '?') as String
+        String title = "${a.prefix ?: TITLE_PREFIX}${a.stage} · ${head.take(12)}"
+        if (a.includeOutput != true) {
+            return [
+                "${title} · 빌드 #${a.build}".toString(),
+                '',
+                "종료 코드 ${a.code}".toString(),
+                '로그는 Jenkins 빌드에서',
+            ].join('\n')
+        }
         String ex = excerpt(a.output as String)
         int longest = 0
         def m = ex =~ /`+/
         while (m.find()) { longest = Math.max(longest, m.group().length()) }
         String fence = '`' * Math.max(3, longest + 1)
-        String head = (a.head ?: '?') as String
         return [
-            "${a.prefix ?: TITLE_PREFIX}${a.stage} · ${head.take(12)} · ${a.where} · 빌드 #${a.build}",
+            "${title} · ${a.where} · 빌드 #${a.build}",
             '',
             fence,
             ex,

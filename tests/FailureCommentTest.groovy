@@ -74,12 +74,27 @@ ok('PGP 뒤 실패 줄', pg.contains('Error: one') && pg.contains('Error: two'))
 eq('redact: 잘린 PGP 블록', FailureComment.redact(['UEdQ', '-----END PGP PRIVATE KEY BLOCK-----', 'z']), ['z'])
 
 // 본문: 제목 줄 + 코드 블록. 출력에 ``` 가 있으면 더 긴 울타리.
-String body = FailureComment.body(stage: '검사', head: '0123456789abcdef0123', where: 'home', build: '42', url: 'https://j/job/x/42/', code: 1, output: 'Error: x\n```\ny')
+String body = FailureComment.body(stage: '검사', head: '0123456789abcdef0123', where: 'home', build: '42', url: 'https://j/job/x/42/', code: 1, includeOutput: true, output: 'Error: x\n```\ny')
 List<String> bl = body.split('\n') as List
 eq('제목 줄', bl[0], 'PR 검사 실패 — 검사 · 0123456789ab · home · 빌드 #42')
 ok('제목 접두사로 찾는다', bl[0].startsWith(FailureComment.TITLE_PREFIX))
 ok('울타리가 출력의 ``` 보다 길다', body.contains('````\nError: x'))
 ok('종료 코드·링크', body.contains('종료 코드 1') && body.contains('https://j/job/x/42/'))
+
+// 로그 끝은 비공개로 확인된 저장소에만 싣는다.
+ok('비공개는 싣는다', FailureComment.includeOutput([private: true]))
+ok('공개는 안 싣는다', !FailureComment.includeOutput([private: false]))
+ok('조회 실패는 안 싣는다', !FailureComment.includeOutput(null))
+ok('private 값이 없으면 안 싣는다', !FailureComment.includeOutput([:]))
+Map args = [stage: '배포', head: '0123456789abcdef0123', where: 'node-x', build: '7', url: 'https://j/job/x/7/', code: 3, output: 'Error: /srv/secret-path']
+eq('공개 본문', FailureComment.body(args + [includeOutput: false]),
+    '''PR 검사 실패 — 배포 · 0123456789ab · 빌드 #7
+
+종료 코드 3
+로그는 Jenkins 빌드에서''')
+eq('지정이 없으면 공개로 본다', FailureComment.body(args), FailureComment.body(args + [includeOutput: false]))
+String priv = FailureComment.body(args + [includeOutput: true])
+ok('비공개 본문은 로그 끝', priv.contains('Error: /srv/secret-path') && priv.contains('node-x'))
 
 // PR head: 머지 커밋이면 두 번째 부모, 빨리감기면 HEAD.
 eq('머지 커밋', FailureComment.prHead('m p1 p2'), 'p2')
