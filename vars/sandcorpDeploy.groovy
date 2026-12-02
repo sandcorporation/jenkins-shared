@@ -182,7 +182,7 @@ void gate(Map cfg) {
 // GitHub REST GET. 토큰은 환경변수로만 넘기고 찍지 않는다. 실패(4xx·5xx·시간 초과)는 예외 → 재검사.
 def githubApi(String repo, String path) {
     String out
-    withEnv(["GH_URL=https://api.github.com/repos/${repo}/${path}"]) {
+    withEnv(["GH_URL=https://api.github.com/repos/${repo}${path ? '/' + path : ''}"]) {
         out = sh(returnStdout: true, script: '''#!/bin/sh
 set -e
 curl -fsS --max-time 10 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "$GH_URL"
@@ -501,7 +501,6 @@ void commentFailure(String stageName, String where, int rc, String log) {
     guarded('PR 실패 댓글') {
         String repo = env.SANDCORP_REPO
         String sha = env.SANDCORP_MAIN_SHA
-        String output = sh(returnStdout: true, script: "tail -n ${FailureComment.READ_LINES} '${log}' 2>/dev/null || true")
         withCredentials([usernamePassword(credentialsId: Nodes.GITHUB_API_CREDENTIALS, usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
             String pr = env.SANDCORP_PR ?: ''
             if (!pr) {
@@ -513,11 +512,24 @@ void commentFailure(String stageName, String where, int rc, String log) {
                 pr = "${pick.pr.number}"
                 env.SANDCORP_PR = pr
             }
+            boolean includeOutput = FailureComment.includeOutput(repoInfo(repo))
+            String output = includeOutput ? sh(returnStdout: true, script: "tail -n ${FailureComment.READ_LINES} '${log}' 2>/dev/null || true") : ''
             String body = FailureComment.body(prefix: DeployStatus.COMMENT_PREFIX, stage: stageName, head: sha, where: where,
-                build: env.BUILD_NUMBER, code: rc, output: output)
+                build: env.BUILD_NUMBER, code: rc, includeOutput: includeOutput, output: output)
             githubPost(repo, "issues/${pr}/comments", [body: body], 'comment')
             echo "== PR #${pr} 에 배포 실패 댓글을 달았다"
         }
+    }
+}
+
+// 저장소 정보(공개 여부). 조회에 실패하면 null — 댓글은 공개 저장소로 보고 단다.
+Map repoInfo(String repo) {
+    try {
+        return githubApi(repo, '') as Map
+    } catch (err) {
+        if (err.getClass().getName().endsWith('FlowInterruptedException')) { throw err }
+        echo "경고: 저장소 공개 여부 조회 실패(${err.getMessage()}) — 로그 끝을 싣지 않는다"
+        return null
     }
 }
 

@@ -65,7 +65,7 @@ eq('kind deploy', DeployGate.decide(mainSha: 'a', branch: 'origin/main', deployB
 
 // 배포 실패 댓글: 제목 앞머리만 다르고 본문 규칙(비밀값 제거)은 PR 검사와 같다.
 String body = FailureComment.body(prefix: DeployStatus.COMMENT_PREFIX, stage: '배포', head: '0123456789abcdef', where: 'oracle', build: '5',
-    code: 1, output: 'Error: x\ntoken=abc')
+    code: 1, includeOutput: true, output: 'Error: x\ntoken=abc')
 List<String> bl = body.split('\n') as List
 eq('배포 실패 제목', bl[0], '배포 실패 — 배포 · 0123456789ab · oracle · 빌드 #5')
 ok('비밀값 지움', !body.contains('token='))

@@ -47,6 +47,8 @@ Each notice target is sent on its own; a failure in one does not stop the other,
 
 If the deploy workspace contains `.postdeploy-summary` after the deploy script finishes (success, failure or rollback), its first line (trimmed, at most 60 characters) is added to the GitHub commit status description before the build node and duration, for example `빌드 #726 · 성공 · 확인 통과(rollback, 15초) · 빌드 actions · 1 min 41 sec`. The file is deleted before each deploy so a stale one is never read; without it the description is unchanged. The repository's deploy script writes the file.
 
+A failed deployment is commented on the merged pull request. The end of the step log is included only when the GitHub API reports the repository as private; for a public repository, or when that lookup fails, the comment carries the stage, commit, exit code and build number, and the log stays in the Jenkins build.
+
 The retired arguments `check`, `buildSsh`, `builder`, `buildScript`, `buildCredentials`, `platform`, `sourceUrl`, `skipCheckedTree`, and `macWaitSeconds` fail fast with migration guidance. Move those checks and image-building steps to the repository's GitHub Actions workflows. Remove `Jenkinsfile.pr` jobs and any calls to `sandcorpPrCheck`; PR required checks must come from Actions. The shared library no longer exposes Jenkins build-node selection.
 
 ## Build and test this library
