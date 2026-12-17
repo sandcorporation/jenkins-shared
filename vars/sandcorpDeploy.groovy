@@ -397,14 +397,18 @@ void finish(Map cfg) {
 }
 
 // 배포 끝 알림: 같은 본문을 DeployNotice.TARGETS 마다 따로 보낸다. 어느 쪽 실패도 빌드 결과를 바꾸지 않고,
-// 한쪽이 실패해도 다음 곳은 간다. optional 곳은 자격이 없으면(withCredentials 가 던짐) 한 줄만 남기고 건너뛴다.
+// 한쪽이 실패해도 다음 곳은 간다. failuresOnly 곳은 DeployNotice.shouldSend 가 걸러낸다. optional 곳은 자격이 없으면(withCredentials 가 던짐) 한 줄만 남기고 건너뛴다.
 void notifyDiscord(Map cfg) {
     String payload = null
     catchError(buildResult: null, stageResult: null, message: '알림 본문 만들기 실패 — 배포 결과와 무관하다') {
         payload = DeployNotice.payload(discordText(cfg))
     }
     if (payload == null) { return }
-    for (Map t in DeployNotice.TARGETS) { sendNotice(t, payload) }
+    String previous = currentBuild.previousBuild?.result
+    boolean rolledBack = (env.SANDCORP_ROLLED_BACK_TO ?: '') != '' || env.SANDCORP_ROLLBACK_FAILED == 'true'
+    for (Map t in DeployNotice.TARGETS) {
+        if (DeployNotice.shouldSend(t, currentBuild.currentResult, previous, rolledBack)) { sendNotice(t, payload) }
+    }
 }
 
 void sendNotice(Map t, String payload) {
