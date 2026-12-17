@@ -33,7 +33,7 @@ Jenkins credentials the library reads (IDs in `src/kr/sandcorp/ci/Nodes.groovy`;
 |---|---|---|
 | `github-sandcorporation-token` | Username with password (password = token) | GitHub commit status, PR failure comments, recheck decisions |
 | `discord-deploy-webhook` | Secret text | Deployment finish notice (Discord) |
-| `deploy-notice-webhook` | Secret text | The same notice body, sent separately to a second webhook that accepts the Discord shape `{"content": …}`. Optional: if the credential is missing, the build prints one `알림 건너뜀 — …` line and continues |
+| `deploy-notice-webhook` | Secret text | The same notice body, sent separately to a second webhook that accepts the Discord shape `{"content": …}`. Sent only for non-SUCCESS results (incl. rollbacks) and for the first SUCCESS after a non-SUCCESS build; Discord always gets it. Optional: if the credential is missing, the build prints one `알림 건너뜀 — …` line and continues |
 
 Each notice target is sent on its own; a failure in one does not stop the other, and no notice failure changes the build result.
 

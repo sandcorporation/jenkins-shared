@@ -12,8 +12,18 @@ class DeployNotice implements Serializable {
     /** 차례대로 보낸다. 본문은 모두 같다(디스코드 꼴 {"content": …}). */
     static final List<Map> TARGETS = [
         [label: '디스코드', credentialsId: Nodes.DISCORD_CREDENTIALS, optional: false].asImmutable(),
-        [label: '둘째 웹훅', credentialsId: Nodes.NOTICE_CREDENTIALS, optional: true].asImmutable(),
+        [label: '둘째 웹훅', credentialsId: Nodes.NOTICE_CREDENTIALS, optional: true, failuresOnly: true].asImmutable(),
     ].asImmutable()
+
+    /**
+     * 이 곳에 보낼지. 디스코드는 늘 보낸다. failuresOnly 곳(오류 창구 봇을 깨운다)은 결과가 SUCCESS 가 아니거나
+     * 자동 롤백했으면 보내고, SUCCESS 면 바로 앞 빌드가 SUCCESS 가 아닐 때(실패 뒤 복구 한 통)만 보낸다. 앞 빌드가 없으면 보내지 않는다.
+     */
+    static boolean shouldSend(Map target, String result, String previousResult, boolean rolledBack) {
+        if (!target.failuresOnly) { return true }
+        if (rolledBack || result != 'SUCCESS') { return true }
+        return previousResult != null && previousResult != 'SUCCESS'
+    }
 
     static String payload(String text) {
         return JsonOutput.toJson([content: text])
